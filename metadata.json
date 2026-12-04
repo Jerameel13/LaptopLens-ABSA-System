@@ -1,0 +1,6 @@
+{
+  "name": "LaptopLens ABSA",
+  "description": "NLP-Based Laptop Recommendation System Using Aspect-Based Sentiment Analysis of Customer Reviews",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

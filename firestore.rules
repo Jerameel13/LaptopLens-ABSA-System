@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == '23-04272@g.batstate-u.edu.ph';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == '23-04272@g.batstate-u.edu.ph' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidWeights(w) {
+      return w is map
+        && w.keys().hasAll(['Battery Life', 'Performance', 'Gaming Capability', 'Display Quality', 'Portability', 'Durability'])
+        && w.keys().hasOnly(['Battery Life', 'Performance', 'Gaming Capability', 'Display Quality', 'Portability', 'Durability'])
+        && w['Battery Life'] is number && w['Battery Life'] >= 0 && w['Battery Life'] <= 100
+        && w.Performance is number && w.Performance >= 0 && w.Performance <= 100
+        && w['Gaming Capability'] is number && w['Gaming Capability'] >= 0 && w['Gaming Capability'] <= 100
+        && w['Display Quality'] is number && w['Display Quality'] >= 0 && w['Display Quality'] <= 100
+        && w.Portability is number && w.Portability >= 0 && w.Portability <= 100
+        && w.Durability is number && w.Durability >= 0 && w.Durability <= 100;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'preferredWeights', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role in ['user', 'admin']
+        && (!('preferredWeights' in data) || isValidWeights(data.preferredWeights))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAspectEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['mentioned', 'label'])
+        && entry.keys().hasOnly(['mentioned', 'label', 'confidence', 'snippet'])
+        && entry.mentioned is bool
+        && entry.label in ['Positive', 'Neutral', 'Negative', 'Not Mentioned']
+        && (!('confidence' in entry) || entry.confidence == null || (entry.confidence is number && entry.confidence >= 0 && entry.confidence <= 1))
+        && (!('snippet' in entry) || entry.snippet == null || (entry.snippet is string && entry.snippet.size() <= 512));
+    }
+
+    function isValidAspectSentiments(m) {
+      return m is map
+        && m.keys().hasAll(['Battery Life', 'Performance', 'Gaming Capability', 'Display Quality', 'Portability', 'Durability'])
+        && m.keys().hasOnly(['Battery Life', 'Performance', 'Gaming Capability', 'Display Quality', 'Portability', 'Durability'])
+        && isValidAspectEntry(m['Battery Life'])
+        && isValidAspectEntry(m.Performance)
+        && isValidAspectEntry(m['Gaming Capability'])
+        && isValidAspectEntry(m['Display Quality'])
+        && isValidAspectEntry(m.Portability)
+        && isValidAspectEntry(m.Durability);
+    }
+
+    function isValidCustomerReview(data) {
+      return data.keys().hasAll([
+          'userId', 'authorName', 'laptopId', 'laptopName', 'rating',
+          'title', 'reviewText', 'overallSentiment', 'overallConfidence',
+          'aspectSentiments', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'authorName', 'laptopId', 'laptopName', 'laptopSource', 'rating',
+          'title', 'reviewText', 'overallSentiment', 'overallConfidence',
+          'aspectSentiments', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && isValidId(data.laptopId)
+        && data.laptopName is string && data.laptopName.size() >= 1 && data.laptopName.size() <= 240
+        && (!('laptopSource' in data) || data.laptopSource in ['catalog', 'user_submitted'])
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 150
+        && data.reviewText is string && data.reviewText.size() >= 1 && data.reviewText.size() <= 3000
+        && data.overallSentiment in ['Positive', 'Neutral', 'Negative']
+        && data.overallConfidence is number && data.overallConfidence >= 0 && data.overallConfidence <= 1
+        && isValidAspectSentiments(data.aspectSentiments)
+        && data.status in ['active', 'flagged', 'removed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLaptopOverride(data) {
+      return data.keys().hasAll([
+          'laptopId', 'productName', 'brand', 'cpu', 'ram', 'storage',
+          'os', 'hidden', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'laptopId', 'productName', 'brand', 'cpu', 'ram', 'storage',
+          'os', 'hidden', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.laptopId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 250
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && data.cpu is string && data.cpu.size() >= 1 && data.cpu.size() <= 100
+        && data.ram is string && data.ram.size() >= 1 && data.ram.size() <= 40
+        && data.storage is string && data.storage.size() >= 1 && data.storage.size() <= 60
+        && data.os is string && data.os.size() >= 1 && data.os.size() <= 60
+        && data.hidden is bool
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModerationEntry(data) {
+      return data.keys().hasAll(['reviewId', 'isPublic', 'reason', 'moderatedBy', 'createdAt'])
+        && data.keys().hasOnly(['reviewId', 'isPublic', 'reason', 'moderatedBy', 'createdAt'])
+        && isValidId(data.reviewId)
+        && data.isPublic is bool
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 200
+        && isValidId(data.moderatedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserLaptopModel(data) {
+      return data.keys().hasAll([
+          'modelId', 'userId', 'authorName', 'brand', 'modelName',
+          'cpu', 'ram', 'storage', 'os', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'modelId', 'userId', 'authorName', 'brand', 'modelName',
+          'cpu', 'ram', 'storage', 'os', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.modelId)
+        && isValidId(data.userId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 150
+        && data.cpu is string && data.cpu.size() >= 1 && data.cpu.size() <= 100
+        && data.ram is string && data.ram.size() >= 1 && data.ram.size() <= 40
+        && data.storage is string && data.storage.size() >= 1 && data.storage.size() <= 60
+        && data.os is string && data.os.size() >= 1 && data.os.size() <= 60
+        && data.status in ['active', 'removed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users collection (non-PII profile + preferences)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == userId
+        && (incoming().role == 'user' || (isBootstrappedAdmin() && incoming().role == 'admin'))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredWeights', 'updatedAt']))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == userId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Admin registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == userId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // Customer reviews with ABSA predictions
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        existing().status == 'active'
+        || isOwner(existing().userId)
+        || isAdmin()
+      );
+      allow list: if resource.data.status == 'active'
+        || (isSignedIn() && resource.data.userId == request.auth.uid)
+        || isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidCustomerReview(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidCustomerReview(incoming())
+        && incoming().userId == existing().userId
+        && incoming().laptopId == existing().laptopId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().userId)
+            && existing().status == 'active'
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'rating', 'title', 'reviewText', 'overallSentiment',
+              'overallConfidence', 'aspectSentiments', 'updatedAt'
+            ]))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(reviewId) && isOwner(existing().userId);
+    }
+
+    // Admin-managed laptop catalog records and visibility overrides
+    match /laptopOverrides/{laptopId} {
+      allow get: if isValidId(laptopId) && (existing().hidden == false || isAdmin());
+      allow list: if resource.data.hidden == false || isBootstrappedAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(laptopId)
+        && isValidLaptopOverride(incoming())
+        && incoming().laptopId == laptopId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(laptopId)
+        && isValidLaptopOverride(incoming())
+        && incoming().laptopId == existing().laptopId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName', 'brand', 'cpu', 'ram', 'storage', 'os',
+          'hidden', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(laptopId) && isAdmin();
+    }
+
+    // Moderation flags for CSV dataset reviews
+    match /moderatedReviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().isPublic == true || isAdmin());
+      allow list: if resource.data.isPublic == true || isBootstrappedAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(reviewId)
+        && isValidModerationEntry(incoming())
+        && incoming().reviewId == reviewId
+        && incoming().moderatedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reviewId)
+        && isValidModerationEntry(incoming())
+        && incoming().reviewId == existing().reviewId
+        && incoming().createdAt == existing().createdAt
+        && incoming().moderatedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'reason', 'moderatedBy']);
+
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // User-submitted laptop models (kept separate from original dataset)
+    match /userLaptopModels/{modelId} {
+      allow get: if isValidId(modelId) && (
+        existing().status == 'active'
+        || isOwner(existing().userId)
+        || isAdmin()
+      );
+      allow list: if resource.data.status == 'active'
+        || (isSignedIn() && resource.data.userId == request.auth.uid)
+        || isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(modelId)
+        && isValidUserLaptopModel(incoming())
+        && incoming().modelId == modelId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(modelId)
+        && isValidUserLaptopModel(incoming())
+        && incoming().modelId == existing().modelId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().userId)
+            && existing().status == 'active'
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'brand', 'modelName', 'cpu', 'ram', 'storage', 'os', 'updatedAt'
+            ]))
+          || (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(modelId) && isOwner(existing().userId);
+    }
+  }
+}
