@@ -1,0 +1,388 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Application user profile with role and saved recommendation aspect weights",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "preferredWeights": {
+          "type": "object",
+          "description": "Normalized preference weights across the 6 aspects"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Privileged admin membership document",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "CustomerReview": {
+      "title": "CustomerReview",
+      "description": "User-submitted laptop review with DistilBERT ABSA predictions",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "laptopId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "laptopName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "reviewText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "overallSentiment": {
+          "type": "string",
+          "enum": ["Positive", "Neutral", "Negative"]
+        },
+        "overallConfidence": {
+          "type": "number"
+        },
+        "aspectSentiments": {
+          "type": "object",
+          "description": "Predictions across Battery Life, Performance, Gaming Capability, Display Quality, Portability, Durability"
+        },
+        "laptopSource": {
+          "type": "string",
+          "enum": ["catalog", "user_submitted"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "flagged", "removed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "authorName",
+        "laptopId",
+        "laptopName",
+        "rating",
+        "title",
+        "reviewText",
+        "overallSentiment",
+        "overallConfidence",
+        "aspectSentiments",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LaptopOverride": {
+      "title": "LaptopOverride",
+      "description": "Admin-managed laptop record addition or catalog override",
+      "type": "object",
+      "properties": {
+        "laptopId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "cpu": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ram": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "storage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "laptopId",
+        "productName",
+        "brand",
+        "cpu",
+        "ram",
+        "storage",
+        "os",
+        "hidden",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ModerationEntry": {
+      "title": "ModerationEntry",
+      "description": "Admin moderation flag for dataset reviews",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "moderatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["reviewId", "isPublic", "reason", "moderatedBy", "createdAt"]
+    },
+    "UserLaptopModel": {
+      "title": "UserLaptopModel",
+      "description": "User-submitted laptop model and hardware specifications kept separate from the original dataset",
+      "type": "object",
+      "properties": {
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "modelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "cpu": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ram": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "storage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "removed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "modelId",
+        "userId",
+        "authorName",
+        "brand",
+        "modelName",
+        "cpu",
+        "ram",
+        "storage",
+        "os",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-PII user profile and recommendation preference weights"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII subcollection storing user email"
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin authorization registry"
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/CustomerReview" },
+      "description": "Customer reviews with DistilBERT ABSA sentiment predictions"
+    },
+    "/laptopOverrides/{laptopId}": {
+      "schema": { "$ref": "#/entities/LaptopOverride" },
+      "description": "Admin-managed laptop catalog additions, edits, and visibility overrides"
+    },
+    "/moderatedReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ModerationEntry" },
+      "description": "Admin moderation flags for dataset CSV reviews"
+    },
+    "/userLaptopModels/{modelId}": {
+      "schema": { "$ref": "#/entities/UserLaptopModel" },
+      "description": "User-submitted laptop models and specifications stored separately from the original dataset"
+    }
+  }
+}
